@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { SharedModule } from '../../../shared/shared.module';
-import {AuthenticateService} from '../../../services/authenticate.service';
+import { AuthenticateService } from '../../../core/services/authenticate.service';
 import { Router } from '@angular/router';
 
 @Component({
@@ -38,7 +38,7 @@ export class LoginComponent {
       this.authService.login(this.email, this.password)
         .then(() => {
           this.loadinglogin = false;
-          this.router.navigate(['/dashboard']);
+          this.router.navigate(['/home']);
         })
         .catch((error) => {
           if (error.message === 'auth/email-not-verified') {

@@ -15,3 +15,76 @@
 .select-week .calendar-row.current {
   cursor: pointer;
 }
+
+/* Modal stacking/focus fix: ensure modal sits above backdrop and receives pointer events
+   This forces CoreUI/Bootstrap modal classes to have higher z-index when opened from header. */
+.c-modal, c-modal, .modal, .modal-dialog, .modal-content {
+  z-index: 2000 !important;
+  pointer-events: auto !important;
+}
+.modal-backdrop {
+  z-index: 1500 !important;
+  /* no bloquear ni oscurecer el fondo */
+  pointer-events: none !important;
+  background-color: transparent !important;
+  opacity: 0 !important;
+}
+
+/* Mejora visual del modal */
+.modal-content {
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(2, 6, 23, 0.25);
+  /* evita cualquier atenuación accidental en algunos navegadores */
+  opacity: 1 !important;
+  filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Asegura que el modal cree su propio contexto y no se vea afectado por el backdrop */
+.c-modal, .modal { isolation: isolate; }
+
+/* Header buttons style */
+.deposit-btn {
+  background: linear-gradient(180deg,#0d6efd,#0b5ed7) !important;
+  border-color: #0b5ed7 !important;
+  color: #fff !important;
+  box-shadow: 0 6px 18px rgba(13,110,253,0.18);
+}
+.deposit-btn:hover, .deposit-btn:focus {
+  background: linear-gradient(180deg,#0b5ed7,#084298) !important;
+}
+.withdraw-btn {
+  background: linear-gradient(180deg,#dc3545,#bb2d3b) !important;
+  border-color: #bb2d3b !important;
+  color: #fff !important;
+  box-shadow: 0 6px 18px rgba(220,53,69,0.14);
+}
+.withdraw-btn:hover, .withdraw-btn:focus {
+  background: linear-gradient(180deg,#bb2d3b,#9a2330) !important;
+}
+
+/* Vertical separator in header actions */
+.header-vr {
+  width: 1px;
+  height: 28px;
+  background-color: rgba(108,117,125,0.35); /* muted */
+  border-radius: 1px;
+}
+
+/* Modal action buttons (Pagar / Retirar) */
+.modal-action-wrap { text-align: center; padding: 1rem 0 0; }
+.modal-action-btn {
+  display: inline-block;
+  width: 100%;
+  max-width: 320px;
+  border-radius: 999px;
+  padding: 0.75rem 1.25rem;
+  font-weight: 700;
+  color: #fff !important;
+  background: linear-gradient(180deg,#198754,#157347) !important; /* green */
+  border: 1px solid rgba(21,115,71,0.9) !important;
+  box-shadow: 0 10px 30px rgba(25,135,84,0.14);
+}
+.modal-action-btn:hover, .modal-action-btn:focus {
+  background: linear-gradient(180deg,#157347,#0f5132) !important;
+}

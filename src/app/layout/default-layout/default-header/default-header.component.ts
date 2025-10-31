@@ -1,39 +1,75 @@
 import { Component, computed, DestroyRef, inject, Input } from '@angular/core';
 import {
   AvatarComponent,
-  BadgeComponent,
-  BreadcrumbRouterComponent,
+  // BreadcrumbRouterComponent removed (not used in template)
   ColorModeService,
   ContainerComponent,
   DropdownComponent,
-  DropdownDividerDirective,
-  DropdownHeaderDirective,
   DropdownItemDirective,
   DropdownMenuDirective,
   DropdownToggleDirective,
+  ModalToggleDirective,
   HeaderComponent,
   HeaderNavComponent,
   HeaderTogglerDirective,
   NavItemComponent,
   NavLinkDirective,
-  ProgressBarDirective,
-  ProgressComponent,
   SidebarToggleDirective,
   TextColorDirective,
-  ThemeDirective
+  ButtonDirective,
+  ThemeDirective,
+  // modal & form components
+  ModalComponent,
+  ModalHeaderComponent,
+  ModalBodyComponent,
+  ModalFooterComponent,
+  SpinnerComponent,
+  FormDirective,
+  FormControlDirective
 } from '@coreui/angular';
-import { NgStyle, NgTemplateOutlet } from '@angular/common';
+import { NgStyle, NgTemplateOutlet, NgIf } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { IconDirective } from '@coreui/icons-angular';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { delay, filter, map, tap } from 'rxjs/operators';
-import {AuthenticateService} from '../../../services/authenticate.service';
+import { AuthenticateService } from '../../../core/services/authenticate.service';
+import { BalanceService } from '../../../core/services/balance.service';
 
 @Component({
   selector: 'app-default-header',
   templateUrl: './default-header.component.html',
   standalone: true,
-  imports: [ContainerComponent, HeaderTogglerDirective, SidebarToggleDirective, IconDirective, HeaderNavComponent, NavItemComponent, NavLinkDirective, RouterLink, RouterLinkActive, NgTemplateOutlet, BreadcrumbRouterComponent, ThemeDirective, DropdownComponent, DropdownToggleDirective, TextColorDirective, AvatarComponent, DropdownMenuDirective, DropdownHeaderDirective, DropdownItemDirective, BadgeComponent, DropdownDividerDirective, ProgressBarDirective, ProgressComponent, NgStyle]
+  imports: [
+    ContainerComponent,
+    HeaderTogglerDirective,
+    SidebarToggleDirective,
+    IconDirective,
+    HeaderNavComponent,
+    NavItemComponent,
+    NavLinkDirective,
+    RouterLink,
+    RouterLinkActive,
+    NgTemplateOutlet,
+    NgIf,
+    ThemeDirective,
+    DropdownComponent,
+    DropdownToggleDirective,
+  ModalToggleDirective,
+  TextColorDirective,
+  AvatarComponent,
+  DropdownMenuDirective,
+  DropdownItemDirective,
+    // modal & form
+    ModalComponent,
+    ModalHeaderComponent,
+    ModalBodyComponent,
+    ModalFooterComponent,
+    SpinnerComponent,
+  FormDirective,
+  FormControlDirective,
+    FormsModule
+  ]
 })
 export class DefaultHeaderComponent extends HeaderComponent {
 
@@ -41,6 +77,10 @@ export class DefaultHeaderComponent extends HeaderComponent {
   readonly #colorModeService = inject(ColorModeService);
   readonly colorMode = this.#colorModeService.colorMode;
   readonly #destroyRef: DestroyRef = inject(DestroyRef);
+  readonly #balanceService: BalanceService = inject(BalanceService);
+
+  public balanceText: string = '—';
+  public userName: string = '';
 
   readonly colorModes = [
     { name: 'light', text: 'Light', icon: 'cilSun' },
@@ -50,7 +90,7 @@ export class DefaultHeaderComponent extends HeaderComponent {
 
   readonly icons = computed(() => {
     const currentMode = this.colorMode();
-    return this.colorModes.find(mode=> mode.name === currentMode)?.icon ?? 'cilSun';
+    return this.colorModes.find(mode => mode.name === currentMode)?.icon ?? 'cilSun';
   });
 
   constructor(private authService: AuthenticateService, private router: Router) {
@@ -69,9 +109,133 @@ export class DefaultHeaderComponent extends HeaderComponent {
         takeUntilDestroyed(this.#destroyRef)
       )
       .subscribe();
+
+    this.#balanceService.balance$
+      .pipe(takeUntilDestroyed(this.#destroyRef))
+      .subscribe((bal) => {
+        this.balanceText = this.#balanceService.format(bal, 'USD');
+      });
+
+    this.authService.userProfile$
+      .pipe(takeUntilDestroyed(this.#destroyRef))
+      .subscribe((profile) => {
+        if (profile?.name) this.userName = profile.name;
+        else {
+          const user = this.authService.getCurrentUser();
+          this.userName = user?.displayName ?? user?.email ?? '';
+        }
+      });
   }
 
-  @Input() sidebarId: string = 'sidebar1';
+  // Deposit modal state
+  public depositVisible: boolean = false;
+  public depositAmount: number | null = null;
+  public paymentMethod: 'debit' | 'credit' = 'debit';
+
+  // Withdraw modal state
+  public withdrawVisible: boolean = false;
+  public withdrawAmount: number | null = null;
+
+  // card fields (mock)
+  public cardName: string = '';
+  public cardNumber: string = '';
+  public cardExp: string = '';
+  public cardCvv: string = '';
+  public loading: boolean = false;
+  public message: string = '';
+  public messageType: 'success' | 'danger' | 'info' = 'info';
+
+  openDepositModal(): void {
+    this.depositVisible = true;
+    this.depositAmount = null;
+    this.paymentMethod = 'debit';
+    this.message = '';
+  }
+
+  closeDepositModal(): void {
+    this.depositVisible = false;
+    setTimeout(() => {
+      this.depositAmount = null;
+      this.cardName = this.cardNumber = this.cardExp = this.cardCvv = '';
+      this.loading = false;
+      this.message = '';
+    }, 200);
+  }
+
+  openWithdrawModal(): void {
+    this.withdrawVisible = true;
+    this.withdrawAmount = null;
+    this.message = '';
+  }
+
+  closeWithdrawModal(): void {
+    this.withdrawVisible = false;
+    setTimeout(() => {
+      this.withdrawAmount = null;
+      this.loading = false;
+      this.message = '';
+    }, 200);
+  }
+
+  public async pay(): Promise<void> {
+    if (!this.depositAmount || this.depositAmount <= 0) {
+      this.message = 'Ingrese un monto válido.';
+      this.messageType = 'danger';
+      return;
+    }
+    // mock card validation (basic)
+    if (this.cardName.trim() === '' || this.cardNumber.trim().length < 12 || this.cardCvv.trim().length < 3) {
+      this.message = 'Complete los datos de la tarjeta correctamente.';
+      this.messageType = 'danger';
+      return;
+    }
+    this.loading = true;
+    this.message = '';
+    try {
+      const current = await this.#balanceService.getBalance();
+      const newTotal = (Number(current) || 0) + Number(this.depositAmount || 0);
+      await this.#balanceService.setBalance(newTotal);
+      this.message = 'Depósito realizado correctamente.';
+      this.messageType = 'success';
+      setTimeout(() => this.closeDepositModal(), 800);
+    } catch (err) {
+      console.error('Failed to process deposit', err);
+      this.message = 'Error procesando el pago. Intente nuevamente.';
+      this.messageType = 'danger';
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  public async withdraw(): Promise<void> {
+    if (!this.withdrawAmount || this.withdrawAmount <= 0) {
+      this.message = 'Ingrese un monto válido para retirar.';
+      this.messageType = 'danger';
+      return;
+    }
+    this.loading = true;
+    this.message = '';
+    try {
+      const current = await this.#balanceService.getBalance();
+      const numericCurrent = Number(current) || 0;
+      if (this.withdrawAmount > numericCurrent) {
+        this.message = 'Saldo insuficiente.';
+        this.messageType = 'danger';
+        return;
+      }
+      const newTotal = numericCurrent - Number(this.withdrawAmount || 0);
+      await this.#balanceService.setBalance(newTotal);
+      this.message = 'Retiro realizado correctamente.';
+      this.messageType = 'success';
+      setTimeout(() => this.closeWithdrawModal(), 800);
+    } catch (err) {
+      console.error('Failed to process withdraw', err);
+      this.message = 'Error procesando el retiro. Intente nuevamente.';
+      this.messageType = 'danger';
+    } finally {
+      this.loading = false;
+    }
+  }
 
   public newMessages = [
     {
@@ -115,7 +279,7 @@ export class DefaultHeaderComponent extends HeaderComponent {
       message: 'Team, it\'s time for our monthly inventory check. Accurate counts ensure smooth operations. Let\'s nail it...'
     },
     {
-      id: 3,
+      id: 4,
       from: 'Ryan Miller',
       avatar: '4.jpg',
       status: 'info',
@@ -152,5 +316,9 @@ export class DefaultHeaderComponent extends HeaderComponent {
     this.authService.logout();
     this.router.navigate(['/login']);
   }
+
+  // balance is provided via BalanceService.balance$ subscription
+
+  @Input() sidebarId: string = 'sidebar1';
 
 }
