@@ -1,7 +1,8 @@
-import { Component } from '@angular/core';
+import { Component, ViewChild, ElementRef, AfterViewInit, OnDestroy } from '@angular/core';
 import { SharedModule } from '../../shared/shared.module';
 import { BalanceService } from '../../core/services/balance.service';
 import { OrdersService, OrderDoc } from '../../core/services/orders.service';
+import Chart from 'chart.js/auto';
 
 type Stock = {
   symbol: string;
@@ -60,34 +61,9 @@ type Order = OrderDoc;
               </div>
             </div>
             <div class="card-body d-flex flex-column">
-              <!-- Gráfico sparkline -->
+              <!-- Gráfico Chart.js -->
               <div class="rounded-3 bg-body-tertiary p-2" style="height:220px;">
-                <svg
-                  class="w-100 h-100"
-                  preserveAspectRatio="none"
-                  [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH">
-                  <defs>
-                    <linearGradient id="gradUp" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#22c55e" stop-opacity="0.35"/>
-                      <stop offset="100%" stop-color="#22c55e" stop-opacity="0"/>
-                    </linearGradient>
-                    <linearGradient id="gradDown" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.35"/>
-                      <stop offset="100%" stop-color="#ef4444" stop-opacity="0"/>
-                    </linearGradient>
-                  </defs>
-                  <g *ngIf="selected as sel">
-                    <path [attr.d]="areaPath(sel.history)"
-                          [attr.fill]="isUp(sel.history) ? 'url(#gradUp)' : 'url(#gradDown)'"
-                          fill-opacity="0.5"></path>
-                    <path [attr.d]="linePath(sel.history)"
-                          [attr.stroke]="isUp(sel.history) ? '#22c55e' : '#ef4444'"
-                          stroke-width="2"
-                          fill="none"
-                          stroke-linejoin="round"
-                          stroke-linecap="round"></path>
-                  </g>
-                </svg>
+                <canvas #chartCanvas class="w-100 h-100"></canvas>
               </div>
 
               <div class="row mt-4">
@@ -148,7 +124,8 @@ type Order = OrderDoc;
     .list-group-item.active { background:#3b82f6; border-color:#3b82f6; }
   `]
 })
-export class PortfolioComponent {
+export class PortfolioComponent implements AfterViewInit, OnDestroy {
+  @ViewChild('chartCanvas') chartCanvas!: ElementRef<HTMLCanvasElement>;
   stocks: Stock[] = [];
   selected: Stock | null = null;
   qty = 1;
@@ -158,9 +135,8 @@ export class PortfolioComponent {
   message = '';
   messageType: 'ok' | 'err' | '' = '';
 
-  // Sparkline dimensions
-  chartW = 600;
-  chartH = 160;
+  // Chart.js instance
+  private chart: Chart | null = null;
 
   // Posiciones por símbolo
   private holdings: Record<string, number> = {};
@@ -194,9 +170,19 @@ export class PortfolioComponent {
     });
   }
 
+  ngAfterViewInit(): void {
+    // Inicializar gráfico cuando el canvas ya existe
+    this.initOrUpdateChart();
+  }
+
+  ngOnDestroy(): void {
+    this.destroyChart();
+  }
+
   selectStock(s: Stock) {
     this.selected = s;
     this.recalcTotal();
+    this.initOrUpdateChart();
   }
 
   recalcTotal() {
@@ -305,28 +291,67 @@ export class PortfolioComponent {
     return history[history.length - 1] >= history[0];
   }
 
-  private scale(history: number[]) {
-    const min = Math.min(...history);
-    const max = Math.max(...history);
-    const padY = 8;
-    const H = this.chartH - padY * 2;
-    const W = this.chartW;
-    const range = (max - min) || 1;
-    const x = (i: number) => (i / (history.length - 1)) * W;
-    const y = (v: number) => this.chartH - padY - ((v - min) / range) * H;
-    return { x, y, min, max, H, W };
+  private initOrUpdateChart() {
+    if (!this.selected || !this.chartCanvas) return;
+    const canvas = this.chartCanvas.nativeElement;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const data = this.selected.history;
+    const up = this.isUp(data);
+    const stroke = up ? '#22c55e' : '#ef4444';
+    const h = canvas.clientHeight || 220;
+    const gradient = ctx.createLinearGradient(0, 0, 0, h);
+    gradient.addColorStop(0, up ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)');
+    gradient.addColorStop(1, up ? 'rgba(34,197,94,0)' : 'rgba(239,68,68,0)');
+
+    const labels = data.map((_, i) => i + 1);
+
+    if (this.chart) {
+      this.chart.data.labels = labels as any;
+      this.chart.data.datasets[0].data = data as any;
+      this.chart.data.datasets[0].borderColor = stroke as any;
+      (this.chart.data.datasets[0] as any).backgroundColor = gradient as any;
+      this.chart.update();
+      return;
+    }
+
+    this.chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            data,
+            borderColor: stroke,
+            backgroundColor: gradient,
+            fill: true,
+            pointRadius: 0,
+            tension: 0.35,
+            borderWidth: 2,
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { intersect: false, mode: 'index' }
+        },
+        scales: {
+          x: { display: false },
+          y: { display: false }
+        },
+        animation: { duration: 300 }
+      }
+    });
   }
 
-  linePath(history: number[]): string {
-    const { x, y } = this.scale(history);
-    return history.map((v, i) => `${i === 0 ? 'M' : 'L'} ${x(i)} ${y(v)}`).join(' ');
-  }
-
-  areaPath(history: number[]): string {
-    const { x, y } = this.scale(history);
-    const top = history.map((v, i) => `${i === 0 ? 'M' : 'L'} ${x(i)} ${y(v)}`).join(' ');
-    const lastX = x(history.length - 1);
-    const baseY = this.chartH;
-    return `${top} L ${lastX} ${baseY} L 0 ${baseY} Z`;
+  private destroyChart() {
+    if (this.chart) {
+      this.chart.destroy();
+      this.chart = null;
+    }
   }
 }
