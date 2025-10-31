@@ -1,0 +1,13 @@
+:host {
+  .gradient-bg {
+    background: radial-gradient(1200px 600px at -10% -20%, #6f42c1 0%, rgba(111,66,193,0.6) 35%, rgba(111,66,193,0.15) 60%, rgba(111,66,193,0.05) 100%),
+                linear-gradient(135deg, #4c6ef5 0%, #845ef7 50%, #9775fa 100%);
+    box-shadow: 0 10px 30px rgba(46, 37, 88, 0.25);
+  }
+
+  .hero-title { font-weight: 700; letter-spacing: -0.3px; }
+
+  .feature { background: #fff; }
+
+  .card { border-radius: 12px; }
+}

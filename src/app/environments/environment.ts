@@ -3,12 +3,14 @@
 
 export const environment = {
   firebase: {
-  apiKey: "AIzaSyCOt1E-GN9r6pFFEOYF2c90ZGZL1GCwPWo",
-  authDomain: "proyectoangular-d4f20.firebaseapp.com",
-  projectId: "proyectoangular-d4f20",
-  storageBucket: "proyectoangular-d4f20.firebasestorage.app",
-  messagingSenderId: "1069043091443",
-  appId: "1:1069043091443:web:d7e3a073d6b5cb6adcb486",
-  measurementId: "G-51F1QN3X73"
+ apiKey: "AIzaSyARWMS8FIwYYUXSzkZXZDTDczjgZ_1U9Gw",
+  authDomain: "quick-shot-3d4a4.firebaseapp.com",
+  databaseURL: "https://quick-shot-3d4a4-default-rtdb.firebaseio.com",
+  projectId: "quick-shot-3d4a4",
+  storageBucket: "quick-shot-3d4a4.firebasestorage.app",
+  messagingSenderId: "588745806816",
+  appId: "1:588745806816:web:70d991b82e1ea844309185",
+  measurementId: "G-2K38V9MWND"
+
   }
 };

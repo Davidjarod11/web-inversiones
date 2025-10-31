@@ -12,14 +12,14 @@ import { iconSubset } from './icons/icon-subset';
   imports: [RouterOutlet]
 })
 export class AppComponent implements OnInit {
-  title = 'CoreUI Angular Admin Template';
+  title = 'web inversionista';
 
   constructor(
     private router: Router,
     private titleService: Title,
     private iconSetService: IconSetService
   ) {
-    this.titleService.setTitle(this.title);
+  this.titleService.setTitle(this.title);
     // iconSet singleton
     this.iconSetService.icons = { ...iconSubset };
   }

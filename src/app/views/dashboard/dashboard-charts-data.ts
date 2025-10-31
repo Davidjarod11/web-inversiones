@@ -8,8 +8,13 @@ import {
   ScaleOptions,
   TooltipLabelStyle
 } from 'chart.js';
-import { DeepPartial } from 'chart.js/dist/types/utils';
 import { getStyle, hexToRgba } from '@coreui/utils';
+
+// `DeepPartial` helper: avoid importing Chart.js internal paths which may not exist
+// Provide a local generic type compatible with Chart.js DeepPartial usage.
+type DeepPartial<T> = {
+  [P in keyof T]?: T[P] extends object ? DeepPartial<T[P]> : T[P];
+};
 
 export interface IChartProps {
   data?: ChartData;
@@ -128,13 +133,14 @@ export class DashboardChartsData {
       }
     ];
 
-    const plugins: DeepPartial<PluginOptionsByType<any>> = {
+    // use `any` for plugins to avoid TypeScript incompatibilities with Chart.js internal
+    const plugins: any = {
       legend: {
         display: false
       },
       tooltip: {
         callbacks: {
-          labelColor: (context) => ({ backgroundColor: context.dataset.borderColor } as TooltipLabelStyle)
+          labelColor: (context: any) => ({ backgroundColor: context.dataset.borderColor } as TooltipLabelStyle)
         }
       }
     };

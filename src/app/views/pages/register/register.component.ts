@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { SharedModule } from '../../../shared/shared.module';
-import {AuthenticateService} from '../../../services/authenticate.service';
+import { AuthenticateService } from '../../../core/services/authenticate.service';
 
 @Component({
     selector: 'app-register',
@@ -13,32 +13,37 @@ export class RegisterComponent {
   public email: string = '';
   public password: string = '';
   public repeatpassword: string = '';
+  public name: string = '';
+  public wallet: string = '';
   public message: string = '';
   public type: string = '';
   public loadingregister: boolean = false;
 
   constructor(private authService: AuthenticateService) { }
 
-  register() {
-    if (this.email === '' || this.password === '' || this.repeatpassword === '') {
-      this.message = "Error: Enter a valid email address or password.";
+  async register(): Promise<void> {
+    if (this.name === '' || this.email === '' || this.password === '' || this.repeatpassword === '') {
+      this.message = "Error: Ingresa un nombre, correo electrónico y contraseña válidos.";
       this.type = "danger";
-    } else if (this.password !== this.repeatpassword) {
-      this.message = "Error: Password and Confirm Password Field do not match.";
+      return;
+    }
+    if (this.password !== this.repeatpassword) {
+      this.message = "Error: La contraseña y la confirmación no coinciden.";
       this.type = "danger";
-    } else {
-      this.loadingregister = true;
-      this.authService.register(this.email, this.password)
-        .then(() => {
-          this.message = "The user was registered successfully! Please verify your email to confirm your account.";
-          this.type = "success";
-          this.loadingregister = false;
-        })
-        .catch((error) => {
-          this.message = "Error: " + error.message;
-          this.type = "danger";
-          this.loadingregister = false;
-        });
+      return;
+    }
+
+    this.loadingregister = true;
+    this.message = '';
+    try {
+      await this.authService.register(this.email, this.password, this.name, this.wallet);
+  this.message = "El usuario se registró correctamente. Por favor verifica tu correo electrónico para confirmar tu cuenta.";
+  this.type = "success";
+    } catch (error: any) {
+      this.message = "Error: " + (error?.message ?? String(error));
+      this.type = "danger";
+    } finally {
+      this.loadingregister = false;
     }
   }
 
