@@ -19,8 +19,8 @@ export class AppComponent implements OnInit {
     private titleService: Title,
     private iconSetService: IconSetService
   ) {
-  this.titleService.setTitle(this.title);
-    // iconSet singleton
+    this.titleService.setTitle(this.title);
+    // Conjunto de iconos singleton (registrado una sola vez)
     this.iconSetService.icons = { ...iconSubset };
   }
 

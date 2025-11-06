@@ -1,7 +1,7 @@
 import { Component, computed, DestroyRef, inject, Input } from '@angular/core';
 import {
   AvatarComponent,
-  // BreadcrumbRouterComponent removed (not used in template)
+  // BreadcrumbRouterComponent eliminado (no se usa en el template)
   ColorModeService,
   ContainerComponent,
   DropdownComponent,
@@ -18,7 +18,7 @@ import {
   TextColorDirective,
   ButtonDirective,
   ThemeDirective,
-  // modal & form components
+  // Componentes de modal y formularios
   ModalComponent,
   ModalHeaderComponent,
   ModalBodyComponent,
@@ -60,7 +60,7 @@ import { BalanceService } from '../../../core/services/balance.service';
   AvatarComponent,
   DropdownMenuDirective,
   DropdownItemDirective,
-    // modal & form
+    // Componentes de modal y formularios
     ModalComponent,
     ModalHeaderComponent,
     ModalBodyComponent,
@@ -127,16 +127,16 @@ export class DefaultHeaderComponent extends HeaderComponent {
       });
   }
 
-  // Deposit modal state
+  // Estado del modal de depósito
   public depositVisible: boolean = false;
   public depositAmount: number | null = null;
   public paymentMethod: 'debit' | 'credit' = 'debit';
 
-  // Withdraw modal state
+  // Estado del modal de retiro
   public withdrawVisible: boolean = false;
   public withdrawAmount: number | null = null;
 
-  // card fields (mock)
+  // Campos de tarjeta (simulación para demo)
   public cardName: string = '';
   public cardNumber: string = '';
   public cardExp: string = '';
@@ -183,7 +183,7 @@ export class DefaultHeaderComponent extends HeaderComponent {
       this.messageType = 'danger';
       return;
     }
-    // mock card validation (basic)
+    // Validación básica simulada de tarjeta
     if (this.cardName.trim() === '' || this.cardNumber.trim().length < 12 || this.cardCvv.trim().length < 3) {
       this.message = 'Complete los datos de la tarjeta correctamente.';
       this.messageType = 'danger';
@@ -317,7 +317,7 @@ export class DefaultHeaderComponent extends HeaderComponent {
     this.router.navigate(['/login']);
   }
 
-  // balance is provided via BalanceService.balance$ subscription
+  // El saldo se obtiene mediante suscripción a BalanceService.balance$
 
   @Input() sidebarId: string = 'sidebar1';
 

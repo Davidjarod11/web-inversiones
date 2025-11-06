@@ -1,21 +1,25 @@
 import { INavData } from '@coreui/angular';
 
-// Nav items simplified for the investment app. Keep only core sections.
+// Elementos de navegación simplificados para la aplicación de inversiones. Solo las secciones principales.
 export const navItems: INavData[] = [
   {
     name: 'Inicio',
     url: '/home',
-    iconComponent: { name: 'cil-home' }
+    iconComponent: { name: 'cil-home' },
+    badge: {
+      color: 'info',
+      text: ''
+    }
   },
   {
     title: true,
-    name: 'Inversiones'
+    name: 'INVERSIONES'
   },
   {
     name: 'Compra de Acciones',
-    url: 'portfolio',
-    // Use an icon that exists in our icon subset (src/app/icons/icon-subset.ts)
-    iconComponent: { name: 'cilDollar' }
-  },
-  // Se eliminaron rutas de ejemplo; añade aquí nuevas secciones cuando existan.
+    url: '/portfolio',
+    // Usar un icono que exista en nuestro icon subset (src/app/icons/icon-subset.ts)
+    iconComponent: { name: 'cil-chart-line' }
+  }
+  // Se eliminaron rutas de ejemplo; añade aquí nuevas secciones según sean necesarias.
 ];

@@ -20,13 +20,13 @@ import { environment } from '../../environments/environment';
   providedIn: 'root'
 })
 export class AuthenticateService {
-  //Inicialización del servicio
+  // Inicialización del servicio de Firebase
   private app = initializeApp(environment.firebase);
   private auth = getAuth(this.app);
 
   /**
    * Observable público con el perfil del usuario obtenido de Firestore o Auth.displayName
-   * Se emite null cuando no hay sesión.
+   * Emite null cuando no hay sesión activa.
    */
   public userProfile$ = new BehaviorSubject<{ name?: string | null; wallet?: string | null; uid?: string } | null>(null);
 
@@ -34,9 +34,9 @@ export class AuthenticateService {
     // Escuchar cambios en el estado de autenticación para mantener userProfile$ actualizado
     onAuthStateChanged(this.auth, async (user) => {
       if (user) {
-        // Emitir un valor provisional desde displayName/email
+        // Emitir un valor provisional con datos básicos del usuario
         this.userProfile$.next({ name: user.displayName ?? null, uid: user.uid });
-        // Intentar cargar documento en Firestore (users/{uid}) y emitir valores más completos si existen
+        // Intentar cargar documento completo desde Firestore (users/{uid}) con información adicional
         try {
           const db = getFirestore(this.app);
           const snap = await getDoc(doc(db, 'users', user.uid));
@@ -58,14 +58,14 @@ export class AuthenticateService {
   }
 
   /**
-   * Register a new user and store basic profile (name, wallet) in Firestore.
-   * Also sets the Firebase Auth displayName for convenience.
+   * Registra un nuevo usuario y guarda su perfil básico (nombre, wallet) en Firestore.
+   * También establece el displayName en Firebase Auth por conveniencia.
    */
   async register(email: string, password: string, name?: string, wallet?: string): Promise<void> {
     const result = await createUserWithEmailAndPassword(this.auth, email, password);
-    // send verification email
+    // Enviar correo de verificación al nuevo usuario
     await sendEmailVerification(result.user);
-    // update displayName on auth user
+    // Actualizar el nombre para mostrar (displayName) en Firebase Auth
     if (name) {
       try {
         await updateProfile(result.user as User, { displayName: name });
@@ -73,12 +73,12 @@ export class AuthenticateService {
         console.warn('Failed to update profile displayName', err);
       }
     }
-    // create user document in Firestore (do not block the registration flow)
+    // Crear documento del usuario en Firestore (sin bloquear el flujo de registro)
     try {
       const db = getFirestore(this.app);
       const uid = result.user.uid;
       const userRef = doc(db, 'users', uid);
-      // Fire-and-forget: don't await to avoid blocking the register() call
+      // Ejecutar sin esperar para no bloquear la llamada register()
       setDoc(userRef, {
         uid,
         email,

@@ -7,9 +7,9 @@ import Chart from 'chart.js/auto';
 type Stock = {
   symbol: string;
   name: string;
-  price: number;   // precio actual
-  change: number;  // variación del día
-  history: number[]; // historial de precios para gráfico
+  price: number;      // Precio actual de la acción
+  change: number;     // Variación del día en dólares
+  history: number[];  // Historial de precios para el gráfico
 };
 
 type Order = OrderDoc;
@@ -135,14 +135,14 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
   message = '';
   messageType: 'ok' | 'err' | '' = '';
 
-  // Chart.js instance
-  private chart: Chart | null = null;
+  // Instancia del gráfico Chart.js
+  private chart?: Chart;
 
-  // Posiciones por símbolo
+  // Posiciones de acciones por símbolo (cuántas acciones tiene el usuario de cada empresa)
   private holdings: Record<string, number> = {};
 
   constructor(private balanceService: BalanceService, private ordersService: OrdersService) {
-    // Inicializar datos de ejemplo con historial
+    // Inicializar lista de acciones con datos de ejemplo y su historial de precios
     const base: Array<[string,string,number,number]> = [
       ['AAPL','Apple Inc.', 182.63, 1.25],
       ['MSFT','Microsoft',  407.81, 3.42],
@@ -164,14 +164,14 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
     }
     this.loadHoldings();
 
-    // Suscribirse a órdenes del usuario desde Firestore
+    // Suscribirse a las órdenes del usuario desde Firestore (tiempo real)
     this.ordersService.orders$.subscribe((list) => {
       this.orders = list;
     });
   }
 
   ngAfterViewInit(): void {
-    // Inicializar gráfico cuando el canvas ya existe
+    // Inicializar el gráfico Chart.js cuando el canvas ya está disponible en el DOM
     this.initOrUpdateChart();
   }
 
@@ -201,7 +201,7 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
     }
     await this.balanceService.setBalance(+(bal - this.total).toFixed(2));
     this.pushOrder('COMPRA');
-    // actualizar posiciones
+    // Actualizar posiciones locales (añadir acciones compradas)
     this.addHolding(this.selected.symbol, this.qty);
     this.setMsg('Compra ejecutada correctamente.', 'ok');
   }
@@ -216,7 +216,7 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
     const bal = await this.balanceService.getBalance();
     await this.balanceService.setBalance(+(bal + this.total).toFixed(2));
     this.pushOrder('VENTA');
-    // actualizar posiciones
+    // Actualizar posiciones locales (restar acciones vendidas)
     this.addHolding(this.selected.symbol, -this.qty);
     this.setMsg('Venta ejecutada correctamente.', 'ok');
   }
@@ -231,7 +231,7 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
       price: this.selected.price,
       total: +(this.total).toFixed(2)
     };
-    // Guardar en Firestore (subcolección users/{uid}/orders)
+    // Guardar orden en Firestore (subcolección users/{uid}/orders)
     this.ordersService.add({
       side: order.side,
       symbol: order.symbol,
@@ -239,7 +239,7 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
       price: order.price,
       total: order.total,
     }).catch(() => {
-      // fallback local si falla (sin romper la UI)
+      // Si falla, añadir localmente como fallback (sin romper la interfaz)
       this.orders.unshift(order);
     });
   }
@@ -250,7 +250,7 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
     setTimeout(() => { this.message = ''; this.messageType = ''; }, 3000);
   }
 
-  // --- Holdings helpers ---
+  // --- Funciones auxiliares para gestionar posiciones (holdings) ---
   private loadHoldings() {
     try {
       const raw = localStorage.getItem('wi_holdings');
@@ -273,9 +273,9 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
     this.saveHoldings();
   }
 
-  // --- Chart helpers ---
+  // --- Funciones auxiliares para generar y renderizar gráficos ---
   private generateHistory(price: number, change: number, points = 60): number[] {
-    // random walk alrededor del precio, terminando cerca de price
+    // Generar un "random walk" (caminata aleatoria) alrededor del precio, terminando cerca del precio actual
     const start = +(price - change - Math.random() * 2).toFixed(2);
     const history: number[] = [start];
     for (let i = 1; i < points - 1; i++) {
@@ -283,14 +283,21 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
       const step = (Math.random() - 0.5) * (price * 0.006); // +/- 0.6%
       history.push(+Math.max(0, prev + step).toFixed(2));
     }
-    history.push(price); // último punto = precio actual
+    history.push(price); // El último punto es el precio actual
     return history;
   }
 
+  /**
+   * Determina si la acción subió o bajó comparando el primer y último precio del historial.
+   */
   isUp(history: number[]): boolean {
     return history[history.length - 1] >= history[0];
   }
 
+  /**
+   * Inicializa o actualiza el gráfico Chart.js con los datos de la acción seleccionada.
+   * Si ya existe una instancia, solo actualiza los datos; si no, crea una nueva.
+   */
   private initOrUpdateChart() {
     if (!this.selected || !this.chartCanvas) return;
     const canvas = this.chartCanvas.nativeElement;
@@ -299,7 +306,7 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
 
     const data = this.selected.history;
     const up = this.isUp(data);
-    const stroke = up ? '#22c55e' : '#ef4444';
+    const stroke = up ? '#22c55e' : '#ef4444'; // Verde si sube, rojo si baja
     const h = canvas.clientHeight || 220;
     const gradient = ctx.createLinearGradient(0, 0, 0, h);
     gradient.addColorStop(0, up ? 'rgba(34,197,94,0.35)' : 'rgba(239,68,68,0.35)');
@@ -307,6 +314,7 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
 
     const labels = data.map((_, i) => i + 1);
 
+    // Si el gráfico ya existe, actualizar los datos sin recrear la instancia
     if (this.chart) {
       this.chart.data.labels = labels as any;
       this.chart.data.datasets[0].data = data as any;
@@ -348,10 +356,14 @@ export class PortfolioComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  /**
+   * Destruye la instancia del gráfico Chart.js para liberar memoria.
+   * Se llama automáticamente cuando el componente se destruye (ngOnDestroy).
+   */
   private destroyChart() {
     if (this.chart) {
       this.chart.destroy();
-      this.chart = null;
+      this.chart = undefined;
     }
   }
 }

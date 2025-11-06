@@ -37,7 +37,7 @@ export class OrdersService {
 
   constructor() {
     onAuthStateChanged(this.auth, (user) => {
-      // detach previous listener
+      // Desadjuntar listener previo si existe
       if (this.unsubscribe) {
         try { this.unsubscribe(); } catch {}
         this.unsubscribe = null;

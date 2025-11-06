@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged } from 'firebase/auth';
-import { getFirestore, doc, onSnapshot, getDoc, setDoc } from 'firebase/firestore';
+import { getFirestore, doc, onSnapshot, getDoc, setDoc, Unsubscribe } from 'firebase/firestore';
 import { BehaviorSubject } from 'rxjs';
 import { environment } from '../../environments/environment';
 
@@ -13,23 +13,23 @@ export class BalanceService {
   private auth = getAuth(this.app);
   private db = getFirestore(this.app);
 
-  // current numeric balance
+  // Saldo numérico actual del usuario
   private _balance$ = new BehaviorSubject<number | null>(null);
   public balance$ = this._balance$.asObservable();
 
-  private unsubscribeSnapshot: (() => void) | null = null;
+  private unsubscribeSnapshot: Unsubscribe | null = null;
 
   constructor() {
-    // Watch auth state and attach/detach Firestore listener for the user's document
+    // Escuchar cambios en el estado de autenticación y adjuntar/desadjuntar el listener de Firestore
     onAuthStateChanged(this.auth, async (user) => {
-      // detach previous
+      // Desadjuntar listener previo si existe
       if (this.unsubscribeSnapshot) {
-        try { this.unsubscribeSnapshot(); } catch (err) { /* ignore */ }
+        try { this.unsubscribeSnapshot(); } catch (err) { /* ignorar */ }
         this.unsubscribeSnapshot = null;
       }
 
       if (user) {
-        // try to read once for immediate value
+        // Intentar leer una vez para obtener valor inmediato
         try {
           const docRef = doc(this.db, 'users', user.uid);
           const snap = await getDoc(docRef);
@@ -40,7 +40,7 @@ export class BalanceService {
           this._balance$.next(0);
         }
 
-        // subscribe to realtime updates
+        // Suscribirse a actualizaciones en tiempo real
         const docRef = doc(this.db, 'users', user.uid);
         this.unsubscribeSnapshot = onSnapshot(docRef, (snap) => {
           if (!snap.exists()) {
@@ -54,16 +54,19 @@ export class BalanceService {
           console.warn('BalanceService onSnapshot error', err);
         });
       } else {
-        // no user: clear balance
+        // No hay usuario: limpiar saldo
         this._balance$.next(null);
       }
     });
   }
 
+  /**
+   * Devuelve el saldo actual. Si no está en caché, intenta leerlo desde Firestore.
+   */
   public async getBalance(): Promise<number> {
     const current = this._balance$.getValue();
     if (current !== null) return current;
-    // if no cached value, attempt to read from Firestore if user available
+    // Si no hay valor en caché, intentar leer desde Firestore si hay usuario disponible
     const user = this.auth.currentUser;
     if (!user) return 0;
     try {
@@ -75,13 +78,16 @@ export class BalanceService {
     }
   }
 
+  /**
+   * Formatea el saldo como moneda (ej: "$1,234.56")
+   */
   public format(balance: number | null, currency: string = 'USD'): string {
     if (balance === null) return '—';
     return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(balance);
   }
 
   /**
-   * Update the user's balance in Firestore (overwrites the balance field).
+   * Actualiza el saldo del usuario en Firestore (sobrescribe el campo balance).
    */
   public async setBalance(amount: number): Promise<void> {
     const user = this.auth.currentUser;

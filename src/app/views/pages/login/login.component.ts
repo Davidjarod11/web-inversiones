@@ -11,14 +11,14 @@ import { Router } from '@angular/router';
     imports: [SharedModule]
 })
 export class LoginComponent {
-  //Para login
+  // Campos para funcionalidad de login
   public email: string = '';
   public password: string = '';
   public message: string = '';
   public type: string = '';
   public loadinglogin: boolean = false;
 
-  //Para forgot
+  // Campos para funcionalidad de recuperación de contraseña
   public visible = false;
   public emailforgot: string = '';
   public messagemodal: string = '';

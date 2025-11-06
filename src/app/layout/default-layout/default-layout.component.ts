@@ -52,6 +52,7 @@ export class DefaultLayoutComponent {
   public navItems = navItems;
 
   onScrollbarUpdate($event: any) {
+    // Callback opcional para eventos de scrollbar
     // if ($event.verticalUsed) {
     // console.log('verticalUsed', $event.verticalUsed);
     // }
