@@ -28,14 +28,14 @@ export class AuthenticateService {
    * Observable público con el perfil del usuario obtenido de Firestore o Auth.displayName
    * Emite null cuando no hay sesión activa.
    */
-  public userProfile$ = new BehaviorSubject<{ name?: string | null; wallet?: string | null; uid?: string } | null>(null);
+  public userProfile$ = new BehaviorSubject<{ name?: string | null; wallet?: string | null; uid?: string; photoURL?: string | null } | null>(null);
 
   constructor(private router: Router) {
     // Escuchar cambios en el estado de autenticación para mantener userProfile$ actualizado
     onAuthStateChanged(this.auth, async (user) => {
       if (user) {
         // Emitir un valor provisional con datos básicos del usuario
-        this.userProfile$.next({ name: user.displayName ?? null, uid: user.uid });
+  this.userProfile$.next({ name: user.displayName ?? null, uid: user.uid, photoURL: user.photoURL ?? null });
         // Intentar cargar documento completo desde Firestore (users/{uid}) con información adicional
         try {
           const db = getFirestore(this.app);
@@ -45,7 +45,8 @@ export class AuthenticateService {
             this.userProfile$.next({
               name: data.name ?? user.displayName ?? null,
               wallet: data.wallet ?? null,
-              uid: user.uid
+              uid: user.uid,
+              photoURL: (data as any)['photoURL'] ?? user.photoURL ?? null
             });
           }
         } catch (err) {
@@ -78,12 +79,16 @@ export class AuthenticateService {
       const db = getFirestore(this.app);
       const uid = result.user.uid;
       const userRef = doc(db, 'users', uid);
+      // Preparar estructura inicial de wallets (array) conservando campo legacy wallet
+      const wallets = wallet ? [{ address: wallet, label: 'Principal', isDefault: true }] : [];
       // Ejecutar sin esperar para no bloquear la llamada register()
       setDoc(userRef, {
         uid,
         email,
         name: name ?? null,
-        wallet: wallet ?? null,
+        wallet: wallet ?? null, // legado para compatibilidad
+        wallets,
+        photoURL: null,
         balance: 0,
         createdAt: serverTimestamp()
       }, { merge: true })

@@ -19,7 +19,7 @@ export const navItems: INavData[] = [
     name: 'Compra de Acciones',
     url: '/portfolio',
     // Usar un icono que exista en nuestro icon subset (src/app/icons/icon-subset.ts)
-    iconComponent: { name: 'cil-chart-line' }
+    iconComponent: { name: 'cil-dollar' }
   }
   // Se eliminaron rutas de ejemplo; añade aquí nuevas secciones según sean necesarias.
 ];

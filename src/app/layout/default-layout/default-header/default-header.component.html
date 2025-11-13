@@ -138,7 +138,7 @@
     <svg cIcon name="cilDollar" class="text-danger mt-1" size="lg"></svg>
     <div class="me-4">
       <h5 id="withdrawTitle" cModalTitle class="mb-0">Retirar saldo</h5>
-      <div class="small text-body-secondary">Indica el monto a retirar de tu balance disponible.</div>
+      <div class="small text-body-secondary">Indica el monto a retirar y la wallet de destino.</div>
     </div>
   </c-modal-header>
   <c-modal-body>
@@ -147,12 +147,70 @@
         <label class="form-label">Monto a retirar</label>
         <input type="number" min="0" step="0.01" cFormControl class="form-control" [(ngModel)]="withdrawAmount" name="withdrawAmount" />
       </div>
+
+      <div class="mb-3">
+        <label class="form-label">Dirección de wallet</label>
+        <select cFormControl class="form-select" [(ngModel)]="selectedWalletAddress" name="selectedWallet">
+          <option value="">Seleccionar wallet...</option>
+          <option *ngFor="let w of wallets" [value]="w.address">
+            {{ w.label }} - {{ w.address.substring(0, 10) }}...{{ w.address.substring(w.address.length - 4) }}
+            <span *ngIf="w.isDefault">(por defecto)</span>
+          </option>
+        </select>
+      </div>
+
+      <div class="mb-3" *ngIf="wallets.length > 0">
+        <label class="form-label d-flex justify-content-between align-items-center">
+          <span>Wallets guardadas</span>
+          <button type="button" class="btn btn-sm btn-link p-0" (click)="toggleAddWallet()">
+            <svg cIcon name="cilPlus" size="sm"></svg> Nueva
+          </button>
+        </label>
+        <div class="list-group">
+          <div *ngFor="let w of wallets" class="list-group-item d-flex justify-content-between align-items-center">
+            <div class="flex-grow-1">
+              <div class="fw-semibold">{{ w.label }} <span *ngIf="w.isDefault" class="badge bg-warning text-dark ms-1">Default</span></div>
+              <div class="small text-body-secondary">{{ w.address }}</div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="setDefaultWallet(w)" [disabled]="w.isDefault">
+                <svg cIcon name="cilStar" size="sm"></svg>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger" (click)="deleteWallet(w)">
+                <svg cIcon name="cilTrash" size="sm"></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="showAddWallet" class="mb-3 p-3 border rounded bg-light">
+        <h6 class="mb-2">Agregar nueva wallet</h6>
+        <div class="mb-2">
+          <label class="form-label small">Etiqueta</label>
+          <input type="text" cFormControl class="form-control form-control-sm" [(ngModel)]="newWalletLabel" name="newWalletLabel" placeholder="Ej: Binance, MetaMask" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label small">Dirección</label>
+          <input type="text" cFormControl class="form-control form-control-sm" [(ngModel)]="newWalletAddress" name="newWalletAddress" placeholder="0x..." />
+        </div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-primary" (click)="saveNewWallet()">Guardar</button>
+          <button type="button" class="btn btn-sm btn-secondary" (click)="toggleAddWallet()">Cancelar</button>
+        </div>
+      </div>
+
+      <div *ngIf="wallets.length === 0 && !showAddWallet" class="text-center py-2">
+        <button type="button" class="btn btn-sm btn-outline-primary" (click)="toggleAddWallet()">
+          <svg cIcon name="cilPlus" size="sm"></svg> Agregar wallet
+        </button>
+      </div>
     </form>
     <div *ngIf="message" class="alert alert-{{ messageType }} mt-2">{{ message }}</div>
   </c-modal-body>
   <c-modal-footer>
     <div class="modal-action-wrap w-100">
-      <button class="modal-action-btn" (click)="withdraw()" [disabled]="loading">
+      <button class="modal-action-btn" (click)="withdraw()" [disabled]="loading || !selectedWalletAddress">
         <c-spinner *ngIf="loading" size="sm"></c-spinner>
         <span *ngIf="!loading">Retirar</span>
       </button>

@@ -27,7 +27,7 @@ import {
   FormDirective,
   FormControlDirective
 } from '@coreui/angular';
-import { NgStyle, NgTemplateOutlet, NgIf } from '@angular/common';
+import { NgStyle, NgTemplateOutlet, NgIf, NgForOf } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { IconDirective } from '@coreui/icons-angular';
@@ -35,6 +35,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { delay, filter, map, tap } from 'rxjs/operators';
 import { AuthenticateService } from '../../../core/services/authenticate.service';
 import { BalanceService } from '../../../core/services/balance.service';
+import { WalletService, Wallet } from '../../../core/services/wallet.service';
 
 @Component({
   selector: 'app-default-header',
@@ -51,7 +52,8 @@ import { BalanceService } from '../../../core/services/balance.service';
     RouterLink,
     RouterLinkActive,
     NgTemplateOutlet,
-    NgIf,
+  NgIf,
+  NgForOf,
     ThemeDirective,
     DropdownComponent,
     DropdownToggleDirective,
@@ -78,6 +80,7 @@ export class DefaultHeaderComponent extends HeaderComponent {
   readonly colorMode = this.#colorModeService.colorMode;
   readonly #destroyRef: DestroyRef = inject(DestroyRef);
   readonly #balanceService: BalanceService = inject(BalanceService);
+  readonly #walletService: WalletService = inject(WalletService);
 
   public balanceText: string = '—';
   public userName: string = '';
@@ -125,6 +128,70 @@ export class DefaultHeaderComponent extends HeaderComponent {
           this.userName = user?.displayName ?? user?.email ?? '';
         }
       });
+
+    // Suscripción a wallets cargadas desde Firestore
+    this.#walletService.wallets$
+      .pipe(takeUntilDestroyed(this.#destroyRef))
+      .subscribe(ws => {
+        this.wallets = ws;
+        if (!this.selectedWalletAddress && ws.length > 0) {
+          const def = ws.find(w => w.isDefault);
+          this.selectedWalletAddress = def?.address || ws[0].address;
+        }
+      });
+  }
+
+  // Gestión de wallets para retiro
+  toggleAddWallet(): void {
+    this.showAddWallet = !this.showAddWallet;
+    if (!this.showAddWallet) {
+      this.newWalletLabel = '';
+      this.newWalletAddress = '';
+    }
+  }
+
+  async saveNewWallet(): Promise<void> {
+    if (!this.newWalletLabel.trim() || !this.newWalletAddress.trim()) {
+      this.message = 'Complete etiqueta y dirección.';
+      this.messageType = 'danger';
+      return;
+    }
+    const ok = await this.#walletService.addWallet({ address: this.newWalletAddress.trim(), label: this.newWalletLabel.trim() });
+    if (ok) {
+      this.message = 'Wallet agregada.';
+      this.messageType = 'success';
+      this.toggleAddWallet();
+      setTimeout(() => this.message = '', 1500);
+    } else {
+      this.message = 'Error al agregar wallet.';
+      this.messageType = 'danger';
+    }
+  }
+
+  async deleteWallet(w: Wallet): Promise<void> {
+    if (!confirm(`¿Eliminar wallet "${w.label}"?`)) return;
+    const ok = await this.#walletService.removeWallet(w);
+    if (ok) {
+      this.message = 'Wallet eliminada.';
+      this.messageType = 'success';
+      if (this.selectedWalletAddress === w.address) this.selectedWalletAddress = '';
+      setTimeout(() => this.message = '', 1500);
+    } else {
+      this.message = 'Error al eliminar.';
+      this.messageType = 'danger';
+    }
+  }
+
+  async setDefaultWallet(w: Wallet): Promise<void> {
+    const ok = await this.#walletService.setDefault(w);
+    if (ok) {
+      this.message = 'Wallet marcada como predeterminada.';
+      this.messageType = 'success';
+      setTimeout(() => this.message = '', 1500);
+    } else {
+      this.message = 'Error al actualizar.';
+      this.messageType = 'danger';
+    }
   }
 
   // Estado del modal de depósito
@@ -135,6 +202,13 @@ export class DefaultHeaderComponent extends HeaderComponent {
   // Estado del modal de retiro
   public withdrawVisible: boolean = false;
   public withdrawAmount: number | null = null;
+
+  // Wallets de retiro
+  public wallets: Wallet[] = [];
+  public selectedWalletAddress: string = '';
+  public showAddWallet: boolean = false;
+  public newWalletLabel: string = '';
+  public newWalletAddress: string = '';
 
   // Campos de tarjeta (simulación para demo)
   public cardName: string = '';
@@ -210,6 +284,11 @@ export class DefaultHeaderComponent extends HeaderComponent {
   public async withdraw(): Promise<void> {
     if (!this.withdrawAmount || this.withdrawAmount <= 0) {
       this.message = 'Ingrese un monto válido para retirar.';
+      this.messageType = 'danger';
+      return;
+    }
+    if (!this.selectedWalletAddress) {
+      this.message = 'Seleccione una wallet de destino.';
       this.messageType = 'danger';
       return;
     }
